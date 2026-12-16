@@ -3,6 +3,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Nosotros</title>
 <link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mohave:wght@700&display=swap">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -79,7 +81,11 @@ h1{font-size:21px;margin:0 46px 2px 0}.sub{font-size:13px;margin-bottom:14px}
 .menu{display:flex;flex-direction:column;gap:10px}.menu button{padding:12px;border-radius:14px;box-shadow:var(--sm);font-weight:600}
 .menu .red{color:var(--r)}
 [hidden]{display:none!important}
-main h1{color:#0e7490}
+main h1{color:#4c1d95;font-family:'Mohave',system-ui,sans-serif;font-weight:700;font-size:23px}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;font-size:14px}
+.tog input{appearance:none;-webkit-appearance:none;flex:none;margin:0;width:52px;height:30px;border-radius:99px;background:#eceef3;box-shadow:var(--in);position:relative;cursor:pointer;transition:background .2s}
+.tog input:before{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 5px #0003;transition:transform .2s}
+.tog input:checked{background:var(--ac)}.tog input:checked:before{transform:translateX(22px)}
 .card.perfil{box-shadow:0 10px 22px #c9cfdc,0 2px 6px #dde1e9,-4px -4px 10px #fff;border:1px solid #f0f2f6;margin-bottom:18px;padding:14px}
 .card.perfil .nom{color:var(--ac)}
 .poner{color:var(--ac);font-size:13px;font-weight:600}
@@ -285,7 +291,7 @@ lista(){const G=grupos(),P=productos();
   h+=`<div class="card"><div class="row" data-a="open" data-id="g:${esc(k)}" role="button"><b class="grow">${em(G[k].emoji)} ${esc(G[k].nombre)}</b><span class="mu">${it.length} productos ${open==='g:'+k?'▴':'▾'}</span></div>
   ${open==='g:'+k?it.map(p=>`<div class="row" style="margin-top:6px"><span class="grow" style="padding:6px 0" ${menuAttr('productos',p.id)}>${esc(p.nombre)}</span></div>`).join('')+`<div class="row" style="margin-top:12px"><button class="chip grow" data-a="new" data-k="productos" data-id="${esc(k)}">+ Producto</button><button class="chip" ${menuAttr('grupos',k)}>Opciones</button></div>`:''}</div>`}
  return h+'<div class="chips"><button class="chip" data-a="new" data-k="grupos">+ Nueva categoría</button></div>'},
-cxp(){const m=mes(),L=all('cxp').map(c=>{const q=c.frec==='quin',p1=c.pagado===m,p2=c.pagado2===m,vacio=sinMonto(c);return {...c,q,p1,p2,vacio,monto:vacio?0:c.monto,ok:q?p1&&p2:p1,n:(q?2:1),pn:q?p1+p2:+p1}}).sort((a,b)=>a.ok-b.ok||ORD[a.pri]-ORD[b.pri]||a.dia-b.dia);
+cxp(){const m=mes(),L=all('cxp').map(c=>{const q=c.frec==='quin',p1=c.pagado===m,p2=c.pagado2===m,vacio=sinMonto(c);return {...c,q,p1,p2,vacio,monto:vacio?0:c.monto,ok:q?p1&&p2:p1,n:(q?2:1),pn:q?p1+p2:+p1}}).sort((a,b)=>a.ok-b.ok||ORD[a.pri]-ORD[b.pri]||b.monto*b.n-a.monto*a.n);
  const cents=c=>Math.round(c.monto*100),tot=L.reduce((s,c)=>s+cents(c)*c.n,0)/100,falta=L.reduce((s,c)=>s+cents(c)*(c.n-c.pn),0)/100;
  const now=dt(today),last=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
  const f=d=>d?new Date(now.getFullYear(),now.getMonth(),Math.min(d,last),12).toLocaleDateString('es',{day:'numeric',month:'short'}):'';
@@ -343,7 +349,7 @@ function form(k,id,parent){const o=id?(k==='productos'?productos().find(x=>x.id=
  if(k==='grupos')sheet(E+' categoría del súper',inp('emoji','Emoji',o.emoji||'🛍️','maxlength="8"')+inp('nombre','Nombre',o.nombre,'required'),save);
  if(k==='productos')sheet(E+' producto',inp('nombre','Producto',o.nombre,'required')+opt('grupo','Categoría',o.grupo||parent,Object.entries(grupos()).map(([a,g])=>[a,g.emoji+' '+g.nombre])),save);
  if(k==='cxp'){const dd=[['','Sin fecha'],...Array.from({length:31},(_,i)=>[i+1,'Día '+(i+1)])],q=o.frec==='quin';
-  sheet(E+' cuenta',inp('emoji','Emoji (la foto)',o.emoji||'💡','maxlength="8"')+inp('nombre','Empresa o qué se paga',o.nombre,'required')+opt('frec','¿Cada cuánto se paga?',o.frec||'mes',[['mes','Mensual (1 pago)'],['quin','Quincenal (2 pagos)']])+opt('perm','¿El valor es permanente?',o.perm===false?'no':'si',[['si','Sí, es el mismo todos los meses'],['no','No, se borra cada mes para poner uno nuevo']])+inp('monto','Monto de cada pago',o.id||id?(sinMonto(o)?'':o.monto):'','type="number" step="0.01" min="0" inputmode="decimal"')+opt('dia','Día límite (del primer pago si es quincenal)',o.dia||'',dd)+`<div id="dia2box" ${q?'':'hidden'}>${opt('dia2','Día límite del segundo pago',o.dia2||'',dd)}</div>`+pri(o.pri),v=>{const perm=v.perm!=='no';
+  sheet(E+' cuenta',inp('emoji','Emoji (la foto)',o.emoji||'💡','maxlength="8"')+inp('nombre','Empresa o qué se paga',o.nombre,'required')+opt('frec','¿Cada cuánto se paga?',o.frec||'mes',[['mes','Mensual (1 pago)'],['quin','Quincenal (2 pagos)']])+`<label class="tog">¿El valor es permanente?<input type="checkbox" role="switch" name="perm" value="si" ${o.perm===false?'':'checked'}></label>`+inp('monto','Monto de cada pago',o.id||id?(sinMonto(o)?'':o.monto):'','type="number" step="0.01" min="0" inputmode="decimal"')+opt('dia','Día límite (del primer pago si es quincenal)',o.dia||'',dd)+`<div id="dia2box" ${q?'':'hidden'}>${opt('dia2','Día límite del segundo pago',o.dia2||'',dd)}</div>`+pri(o.pri),v=>{const perm=v.perm==='si';
    if(perm&&v.monto===''){say('Escribe el monto.');return false}
    return save({...v,perm,monto:+v.monto||0,mesMonto:v.monto===''?'':mes(),dia:+v.dia||0,dia2:+v.dia2||0})})}
  if(k==='biblia')sheet(E+' versículo',inp('libro','Libro',o.libro,'required placeholder="Ej. Salmos"')+inp('ref','Capítulo y versículo',o.ref,'required placeholder="Ej. 23:1"')+txt('texto','Cita bíblica',o.texto),v=>save({autor:o.autor||me,ts:o.ts||Date.now(),...v}));
