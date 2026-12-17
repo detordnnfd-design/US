@@ -187,7 +187,7 @@ const DEF={
  higiene:['🧴','Cuidado personal','Papel higiénico|Jabón|Champú|Pasta dental|Desodorante|Toallas sanitarias|Rasuradoras']};
 const COLS=['tareas','notas','ncats','carpetas','grupos','productos','ajustes','listas','items','cxp','biblia','lecturas','hechas','fotos','fuentes','perfiles'];
 const D=Object.fromEntries(COLS.map(c=>[c,{}]));
-let db=null,me='yo',U=null,profiles={},tab='agenda',open=null,fCat='',fDir='',lMode='lista',pick='';
+let db=null,me='yo',U=null,profiles={},tab='agenda',open=null,fCat=null,fDir=null,lMode='lista',pick='';
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 let today=iso(new Date()),sel=today;
 const dt=s=>new Date(s+'T12:00');
@@ -229,7 +229,9 @@ const mes=()=>today.slice(0,7);
 const money=n=>(D.ajustes.moneda?.v||'L')+' '+Number(n||0).toLocaleString('es-HN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const catsDe=f=>f?all('ncats').filter(c=>!D.carpetas[c.carpeta]||c.carpeta===f):[];
 const catOpts=f=>[['','Sin categoría'],...catsDe(f).map(c=>[c.id,c.nombre])];
-function yaPaso(id,R){const rs=R.filter(r=>r.v===id);if(new Set(rs.map(r=>r.u)).size<2)return false;
+function yaPaso(b,R){const rs=R.filter(r=>r.v===b.id);
+ if(b.autor){const otro=rs.filter(r=>r.u!==b.autor);return otro.length>0&&otro.map(r=>r.f||today).sort()[0]<today}
+ if(new Set(rs.map(r=>r.u)).size<2)return false;
  return rs.map(r=>r.f||today).sort().pop()<today}
 const emCache={};
 function outline(e){if(e in emCache)return emCache[e];let out='';
@@ -315,14 +317,15 @@ agenda(){const s=dt(sel),mon=new Date(s);mon.setDate(s.getDate()-(s.getDay()+6)%
  <div class="week">${w}</div>`+(L.map(t=>`<div class="card row p-${esc(t.pri)} ${t.hecha?'done':''}">${chk('tarea',t.id,t.hecha)}
  <div class="grow" ${menuAttr('tareas',t.id)}><div class="t">${esc(t.texto)}</div>${t.desc?`<div class="mu" style="white-space:pre-wrap">${esc(t.desc)}</div>`:''}${t.hora||t.rep?`<div class="mu">${[t.hora?esc(hora12(t.hora)):'',t.rep?'Recurrente':''].filter(Boolean).join(' · ')}</div>`:''}</div></div>`).join('')||'<div class="empty">No hay tareas para este día.<br>Toca + para agregar una.</div>')},
 notas(){const F=all('carpetas'),C=catsDe(fDir);
- const L=all('notas').filter(n=>(!fCat||n.cat===fCat)&&(fDir?n.carpeta===fDir:true)).sort((a,b)=>b.ts-a.ts);
+ const falta=fDir===null?'Elige una carpeta para ver sus cartas.':fDir&&fCat===null?'Elige una categoría para ver sus cartas.':'';
+ const L=falta?[]:all('notas').filter(n=>(!fCat||n.cat===fCat)&&(fDir?n.carpeta===fDir:true)).sort((a,b)=>b.ts-a.ts);
  return `<h1>Notas</h1><p class="sub">Nuestras cartas</p>
- <div class="mu">Carpetas</div><div class="chips"><button class="chip ${fDir?'':'on'}" data-a="dir" data-id="">Todas</button>${F.map(f=>`<button class="chip ${fDir===f.id?'on':''}" data-a="dir" data-id="${esc(f.id)}">${em(f.emoji)} ${esc(f.nombre)}</button>`).join('')}<button class="chip" data-a="new" data-k="carpetas">+ Carpeta</button></div>
+ <div class="mu">Carpetas</div><div class="chips"><button class="chip ${fDir===''?'on':''}" data-a="dir" data-id="">Todas</button>${F.map(f=>`<button class="chip ${fDir===f.id?'on':''}" data-a="dir" data-id="${esc(f.id)}">${em(f.emoji)} ${esc(f.nombre)}</button>`).join('')}<button class="chip" data-a="new" data-k="carpetas">+ Carpeta</button></div>
  ${D.carpetas[fDir]?'<p class="mu" style="margin:-6px 0 10px">Toca otra vez la carpeta o categoría elegida para editarla o eliminarla.</p>':''}
- ${!D.carpetas[fDir]?'<p class="mu">Elige una carpeta para ver y crear sus categorías.</p>':`<div class="mu">Categorías de ${esc(D.carpetas[fDir].nombre)}</div><div class="chips"><button class="chip ${fCat?'':'on'}" data-a="cat" data-id="">Todas</button>${C.map(c=>`<button class="chip ${fCat===c.id?'on':''}" data-a="cat" data-id="${esc(c.id)}" ${c.color?`style="border-bottom:3px solid ${esc(c.color)}"`:''}>${esc(c.nombre)}</button>`).join('')}<button class="chip" data-a="new" data-k="ncats">+ Categoría</button></div>
+ ${!D.carpetas[fDir]?'':`<div class="mu">Categorías de ${esc(D.carpetas[fDir].nombre)}</div><div class="chips"><button class="chip ${fCat===''?'on':''}" data-a="cat" data-id="">Todas</button>${C.map(c=>`<button class="chip ${fCat===c.id?'on':''}" data-a="cat" data-id="${esc(c.id)}" ${c.color?`style="border-bottom:3px solid ${esc(c.color)}"`:''}>${esc(c.nombre)}</button>`).join('')}<button class="chip" data-a="new" data-k="ncats">+ Categoría</button></div>
  `}`+
  (L.map(n=>{const c=D.ncats[n.cat],col=esHex(c?.color)?c.color:'',fo=D.carpetas[n.carpeta];return `<div class="card" ${esHex(n.borde)?`style="border:2px solid ${n.borde}"`:''}><div data-a="open" data-id="${esc(n.id)}" role="button"><b class="grow">${esc(n.titulo)}</b>${fo||c?`<div class="meta">${fo?`<span class="mu">${esc(fo.nombre)}</span>`:''}${c?`<span class="pill" ${col?`style="background:${col};color:${tinta(col)}"`:''}>${esc(c.nombre)}</span>`:''}</div>`:''}</div>
- ${open===n.id?`<div class="body">${esc(n.texto)}</div><div class="row" style="margin-top:8px"><span class="mu grow">De ${esc(name(n.autor))} · ${new Date(n.ts).toLocaleDateString('es',{day:'numeric',month:'short'})}</span><button class="chip" ${menuAttr('notas',n.id)}>Opciones</button></div>`:''}</div>`}).join('')||'<div class="empty">No hay cartas aquí.<br>Toca + para escribir una.</div>')+
+ ${open===n.id?`<div class="body">${esc(n.texto)}</div><div class="row" style="margin-top:8px"><span class="mu grow">De ${esc(name(n.autor))} · ${new Date(n.ts).toLocaleDateString('es',{day:'numeric',month:'short'})}</span><button class="chip" ${menuAttr('notas',n.id)}>Opciones</button></div>`:''}</div>`}).join('')||`<div class="empty">${falta||'No hay cartas aquí.<br>Toca + para escribir una.'}</div>`)+
  ''},
 lista(){const G=grupos(),P=productos(),plus=(attrs,l)=>`<button class="plus" ${attrs} aria-label="${l}"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>`;
  const tabs=`<div class="chips"><button class="chip ${lMode==='lista'?'on':''}" data-a="mode" data-id="lista">Mis listas</button><button class="chip ${lMode==='cat'?'on':''}" data-a="mode" data-id="cat">Productos</button></div>`;
@@ -367,9 +370,9 @@ perfil(){const campos=p=>FICHA.map(([k,l])=>{let v=p[k]||'';if(k==='nacimiento'&
  <div class="card perfil"><div class="row">${avatar(me)}<b class="grow nom">${esc(name(me))} (tú)</b><button class="chip" data-a="new" data-k="perfiles">Editar</button></div>${campos(D.perfiles[me]||{})}</div>`+
  (otros.map(p=>`<div class="card perfil"><div class="row">${avatar(p.id)}<b class="nom grow">${esc(name(p.id))}</b></div>${campos(p)}</div>`).join('')||'<div class="empty">El otro perfil aparecerá cuando tu pareja entre por primera vez.</div>')+
  `<div class="menu"><button data-a="avisos">${'Notification' in window&&Notification.permission==='granted'?'Notificaciones activadas ✓':'Activar notificaciones'}</button><button class="red" data-a="salir">Cerrar sesión</button></div>`},
-biblia(){const R=all('lecturas'),L=all('biblia').filter(b=>!yaPaso(b.id,R)).sort((a,b)=>b.ts-a.ts);
+biblia(){const R=all('lecturas'),L=all('biblia').filter(b=>!yaPaso(b,R)).sort((a,b)=>b.ts-a.ts);
  return `<h1>Biblia</h1><p class="sub">Versículos para los dos</p>`+(L.map(b=>{const rs=R.filter(r=>r.v===b.id),mine=rs.some(r=>r.u===me);
- return `<div class="card"><div ${menuAttr('biblia',b.id)}><b style="font-size:17px">${esc(b.libro)}</b> <span style="color:var(--ac);font-weight:600">${esc(b.ref)}</span></div><div class="body">${esc(b.texto)}</div>
+ return `<div class="card"><div ${menuAttr('biblia',b.id)}><b style="font-size:17px;color:#4f43b8">${esc(b.libro)}</b> <span style="color:var(--ac);font-weight:600">${esc(b.ref)}</span></div><div class="body">${esc(b.texto)}</div>
  <div class="heart"><span class="mu">${rs.length?'Leído por '+rs.map(r=>esc(name(r.u))).join(' y '):'Compartido por '+esc(name(b.autor))}</span><button class="${mine?'on':''}" data-a="leer" data-id="${esc(b.id)}" aria-label="Ya lo leí">${I.heart}</button></div></div>`}).join('')||'<div class="empty">Aún no hay versículos.<br>Toca + para compartir uno.</div>')}
 };
 function render(){
@@ -404,7 +407,7 @@ function form(k,id,parent){const o=id?(k==='productos'?productos().find(x=>x.id=
    const dsem=[...document.querySelectorAll('#form [data-dsem]:checked')].map(x=>+x.dataset.dsem);
    if(v.rep==='dsem'&&!dsem.length){say('Marca al menos un día de la semana.');return false}
    return save({hecha:id?!!o.hecha:false,...v,dias:v.rep==='mes'?dias:[],dsem:v.rep==='dsem'?dsem:[]})})}
- if(k==='notas')sheet(id?'Editar carta':'Nueva carta',inp('titulo','Título',o.titulo,'required')+txt('texto','Contenido',o.texto)+opt('cat','Categoría',o.cat||fCat,catOpts(o.carpeta??fDir))+opt('carpeta','Carpeta',o.carpeta||fDir,[['','Sin carpeta'],...all('carpetas').map(c=>[c.id,c.emoji+' '+c.nombre])])+`<label class="tog">Contorno de color<input type="checkbox" role="switch" name="conborde" value="1" ${esHex(o.borde)?'checked':''}></label><div id="bordebox" ${esHex(o.borde)?'':'hidden'}>${hex('borde','Color del contorno',esHex(o.borde)?o.borde:'#7a6ff0')}</div>`,v=>save({autor:o.autor||me,ts:o.ts||Date.now(),...v,borde:v.conborde?v.borde:'',conborde:null}));
+ if(k==='notas')sheet(id?'Editar carta':'Nueva carta',opt('carpeta','Carpeta',o.carpeta||fDir,[['','Sin carpeta'],...all('carpetas').map(c=>[c.id,c.emoji+' '+c.nombre])])+opt('cat','Categoría',o.cat||fCat,catOpts(o.carpeta??fDir))+inp('titulo','Título',o.titulo,'required')+txt('texto','Descripción',o.texto)+`<label class="tog">Contorno de color<input type="checkbox" role="switch" name="conborde" value="1" ${esHex(o.borde)?'checked':''}></label><div id="bordebox" ${esHex(o.borde)?'':'hidden'}>${hex('borde','Color del contorno',esHex(o.borde)?o.borde:'#7a6ff0')}</div>`,async v=>{if(await save({autor:o.autor||me,ts:o.ts||Date.now(),...v,borde:v.conborde?v.borde:'',conborde:null})===false)return false;if(!id){fDir=v.carpeta||'';fCat=v.cat||'';render()}});
  if(k==='ncats')sheet(E+' categoría',inp('nombre','Nombre',o.nombre,'required')+opt('carpeta','Carpeta',o.carpeta||fDir,all('carpetas').map(c=>[c.id,c.emoji+' '+c.nombre]))+`<div class="f">Color de sus notas<div class="sw">${COLORES.map(c=>`<label style="background:${c||'var(--bg)'}" title="${c||'Sin color'}"><input type="radio" name="color" value="${c}" ${c===(o.color||'')?'checked':''}>${c?'':'✕'}</label>`).join('')}</div><label class="custom"><input type="color" id="libre" value="${esHex(o.color)?o.color:'#7a6ff0'}">Color personalizado</label><input type="radio" name="color" id="libreval" hidden value="${esc(o.color||'')}" ${o.color&&!COLORES.includes(o.color)?'checked':''}></div>`,save);
  if(k==='carpetas')sheet(E+' carpeta',inp('emoji','Emoji',o.emoji||'📁','maxlength="8"')+inp('nombre','Nombre',o.nombre,'required'),save);
  if(k==='grupos')sheet(E+' categoría del súper',inp('emoji','Emoji',o.emoji||'🛍️','maxlength="8"')+inp('nombre','Nombre',o.nombre,'required'),save);
@@ -448,10 +451,10 @@ document.addEventListener('click',e=>{
  if(e.target.closest('#visor')){$('#visor').style.display='none';return}
  if(e.target.closest('#cfgbtn')){tab='ajustes';open=null;pick='';render();scrollTo(0,0);return}
  if(e.target.closest('#mebtn')){tab='perfil';open=null;pick='';render();scrollTo(0,0);return}
- const t=e.target.closest('[data-tab]');if(t){tab=t.dataset.tab;open=null;pick='';if(tab==='agenda')sel=today;render();scrollTo(0,0);return}
+ const t=e.target.closest('[data-tab]');if(t){tab=t.dataset.tab;open=null;pick='';fDir=null;fCat=null;if(tab==='agenda')sel=today;render();scrollTo(0,0);return}
  if(e.target.closest('#fab')){form({agenda:'tareas',notas:'notas',lista:lMode==='cat'?'grupos':'listas',cxp:'cxp',biblia:'biblia'}[tab]);return}
  const b=e.target.closest('[data-a]');if(!b)return;const {a,id,k}=b.dataset;
- ({day(){sel=id;render()},dir(){if(id&&id===fDir)return menu('carpetas',id);fDir=id;fCat='';render()},cat(){if(id&&id===fCat)return menu('ncats',id);fCat=id;render()},mode(){lMode=id;open=null;render()},
+ ({day(){sel=id;render()},dir(){if(id&&id===fDir)return menu('carpetas',id);fDir=id;fCat=null;render()},cat(){if(id&&id===fCat)return menu('ncats',id);fCat=id;render()},mode(){lMode=id;open=null;render()},
   open(){open=open===id?null:id;render()},
   new(){k==='productos'?form(k,null,id):form(k)},edit(){form(k,id)},menu(){menu(k,id)},
   saltar(){put('hechas',id+'_'+sel,{t:id,saltar:true}).then(close)},
@@ -467,7 +470,7 @@ document.addEventListener('click',e=>{
    await rm(k,id);if(k==='tareas')for(const h of all('hechas').filter(h=>h.t===id))rm('hechas',h.id);
    if(k==='listas')for(const i of all('items').filter(i=>i.lista===id))rm('items',i.id);
    if(k==='biblia')for(const r of all('lecturas').filter(r=>r.v===id))rm('lecturas',r.id);
-   if(k==='ncats'&&fCat===id)fCat='';if(k==='carpetas'&&fDir===id)fDir='';render()})},
+   if(k==='ncats'&&fCat===id)fCat=null;if(k==='carpetas'&&fDir===id){fDir=null;fCat=null}render()})},
   tarea(){if(D.tareas[id].rep){const h=id+'_'+sel;put('hechas',h,{t:id,hecha:!D.hechas[h]?.hecha})}else patch('tareas',id,{hecha:!D.tareas[id].hecha})},
   pagar(){if(sinMonto(D.cxp[id]))return pedirMonto(id);patch('cxp',id,{pagado:D.cxp[id].pagado===mes()?'':mes()})},
   monto(){pedirMonto(id)},
