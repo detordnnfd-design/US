@@ -293,7 +293,7 @@ const esHex=c=>/^#[0-9a-f]{6}$/i.test(c||'');
 const tinta=h=>{const [r,g,b]=[1,3,5].map(i=>parseInt(h.substr(i,2),16));return r*.299+g*.587+b*.114>150?'#1f2430':'#ffffff'};
 const hora12=h=>{const [H,M]=h.split(':').map(Number);return (H%12||12)+':'+String(M).padStart(2,'0')+(H<12?' a. m.':' p. m.')};
 const sinMonto=c=>c.perm===false&&c.mesMonto!==mes();
-let fotoNueva='',nuevoTipo='',vfile=null;const vurl={};
+let fotoNueva='',nuevoTipo='',vfile=null,vprom=null;const vurl={};
 const hex=(n,l,v)=>`<label class="f">${l}<span class="hex"><input type="color" data-pick="${n}" value="${esc(v)}"><input name="${n}" data-hex="${n}" value="${esc(v)}" maxlength="7" placeholder="#000000" autocapitalize="off"></span></label>`;
 const campoFoto=(l,src,px)=>`<label class="f">${l}<input type="file" accept="image/*" data-foto="${px}"><img class="prev" alt="" ${esImg(src)?`src="${esc(src)}"`:'hidden'}></label>`;
 const esImg=u=>/^data:image\/(jpeg|png|webp);base64,/.test(u||'');
@@ -335,7 +335,29 @@ function avisoIphone(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(
  if(!ios||no||navigator.standalone||matchMedia('(display-mode: standalone)').matches)return '';
  return `<div class="banner"><div class="grow"><b>Instala la app en tu iPhone</b><br>1. Abre esta página en Safari.<br>2. Toca Compartir (el cuadro con flecha hacia arriba; si no lo ves, está dentro de ⋯).<br>3. Toca “Agregar a inicio” (si no aparece, baja o toca “Ver más”).<br>4. Toca “Agregar”.</div><button class="mini" data-a="sinaviso" aria-label="Cerrar">${I.x}</button></div>`}
 let playId=null,renderPendiente=false,renderForzado=false;
-const VMAX=12*1024*1024,VCH=480000;
+const VMAX=12*1024*1024,VCH=480000,VSEG=140;
+async function comprimir(f,prog){
+ const url=URL.createObjectURL(f),v=document.createElement('video');v.src=url;v.playsInline=true;v.preload='auto';
+ try{await new Promise((ok,no)=>{v.onloadedmetadata=ok;v.onerror=()=>no(new Error('leer'))});
+  if(!isFinite(v.duration)||v.duration>VSEG)throw new Error('largo');
+  const mimes=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'];
+  const mime=window.MediaRecorder&&mimes.find(m=>MediaRecorder.isTypeSupported(m));if(!mime)throw new Error('nosoporta');
+  const sc=Math.min(1,720/Math.max(v.videoWidth,v.videoHeight)),W=Math.round(v.videoWidth*sc/2)*2||2,H=Math.round(v.videoHeight*sc/2)*2||2;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d');
+  const stream=cv.captureStream(30);
+  try{const ac=new (window.AudioContext||window.webkitAudioContext)(),src=ac.createMediaElementSource(v),dest=ac.createMediaStreamDestination();src.connect(dest);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t))}catch(e){}
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:600000,audioBitsPerSecond:64000}),chunks=[];
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  const fin=new Promise((ok,no)=>{rec.onstop=ok;rec.onerror=no});
+  let vivo=true;const dib=()=>{if(!vivo)return;cx.drawImage(v,0,0,W,H);prog&&prog(Math.min(99,Math.round(v.currentTime/v.duration*100)));requestAnimationFrame(dib)};
+  rec.start(1000);v.onended=()=>{vivo=false;setTimeout(()=>rec.state!=='inactive'&&rec.stop(),300)};
+  await v.play();dib();
+  const to=setTimeout(()=>{vivo=false;rec.state!=='inactive'&&rec.stop()},(v.duration*2+15)*1000);
+  await fin;clearTimeout(to);
+  const t=mime.split(';')[0],blob=new Blob(chunks,{type:t});
+  if(!blob.size)throw new Error('vacio');
+  return new File([blob],'video.'+(t==='video/mp4'?'mp4':'webm'),{type:t})}
+ finally{URL.revokeObjectURL(url)}}
 async function subirVideo(id,f,viejos){
  if(!db){say('Subir videos necesita conexión.');return false}
  if(f.size>VMAX){say('Ese video pesa más de 12 MB. Elige uno más corto.');return false}
@@ -491,8 +513,9 @@ function form(k,id,parent){const o=id?(k==='productos'?productos().find(x=>x.id=
  if(k==='biblia'){const tipo=o.tipo||nuevoTipo||'versiculo',T={versiculo:'versículo',reflexion:'reflexión',video:'video'}[tipo];
   const campos=tipo==='versiculo'?inp('libro','Libro',o.libro,'required placeholder="Ej. Salmos"')+inp('ref','Capítulo y versículo',o.ref,'required placeholder="Ej. 23:1"')+txt('texto','Cita bíblica',o.texto)
    :tipo==='reflexion'?inp('libro','Título',o.libro,'required')+txt('texto','Reflexión',o.texto)
-   :inp('libro','Título',o.libro,'required')+inp('url','Link del video (YouTube, Vimeo o un archivo de video)',o.url,'type="url" inputmode="url" placeholder="https://"')+`<label class="f">O elige un video de tu galería<input type="file" id="vfile" accept="video/*"><span class="mu" id="vinfo" style="font-size:12px">${o.vchunks?'Ya hay un video guardado. Elige otro solo si quieres cambiarlo.':'Videos cortos, de hasta 12 MB.'}</span></label>`;vfile=null;
+   :inp('libro','Título',o.libro,'required')+inp('url','Link del video (YouTube, Vimeo o un archivo de video)',o.url,'type="url" inputmode="url" placeholder="https://"')+`<label class="f">O elige un video de tu galería<input type="file" id="vfile" accept="video/*"><span class="mu" id="vinfo" style="font-size:12px">${o.vchunks?'Ya hay un video guardado. Elige otro solo si quieres cambiarlo.':'Se comprime solo. Mejor si dura menos de 2 minutos.'}</span></label>`;vfile=null;vprom=null;
   sheet(E+' '+T,campos,async v=>{if(tipo==='video'){
+    if(vprom){say('Espera a que termine de comprimirse el video.',true);return false}
     if(vfile){const r=await subirVideo(nid,vfile,o.vchunks||0);if(!r)return false;v={...v,url:'',vchunks:r.n,vmime:r.mime}}
     else if(o.vchunks&&!v.url){v={...v}}
     else{if(!infoVideo(v.url)){say('Pon un link https de YouTube, Vimeo o de un archivo de video, o elige un video de tu galería.');return false}
@@ -593,7 +616,10 @@ document.addEventListener('change',e=>{
  if(e.target.name==='conborde')$('#bordebox').hidden=!e.target.checked;
  if(e.target.matches('[data-foto]')){const file=e.target.files[0];if(file)achicar(file,+e.target.dataset.foto).then(u=>{fotoNueva=u;const i=$('#form .prev');i.src=u;i.hidden=false}).catch(()=>say('No se pudo leer esa foto. Prueba con otra.'))}
  if(e.target.id==='vfile'){const f=e.target.files[0];vfile=null;const i=$('#vinfo');
-  if(f){if(!/^video\//.test(f.type)){say('Ese archivo no es un video.');e.target.value=''}else if(f.size>VMAX){say('Ese video pesa más de 12 MB. Elige uno más corto.');e.target.value=''}else{vfile=f;if(i)i.textContent='Listo: '+f.name}}}
+  if(f){if(!/^video\//.test(f.type)){say('Ese archivo no es un video.');e.target.value=''}
+   else if(f.size<=6*1024*1024){vfile=f;if(i)i.textContent='Listo: '+f.name}
+   else{if(i)i.textContent='Comprimiendo video… no salgas de la app';
+    vprom=comprimir(f,p=>{if(i)i.textContent='Comprimiendo video… '+p+'%'}).then(r=>{if(r.size>VMAX)throw new Error('grande');vfile=r;if(i)i.textContent='Listo, video comprimido ('+(r.size/1048576).toFixed(1)+' MB)'}).catch(er=>{vfile=null;e.target.value='';const m=er.message;if(i)i.textContent='Videos cortos, de hasta 12 MB.';say(m==='largo'||m==='grande'?'Ese video es muy largo. Elige uno de menos de 2 minutos.':'No se pudo preparar ese video. Prueba con otro o usa un link.')}).finally(()=>{vprom=null})}}}
  if(e.target.id==='subirfuente'){subirFuente(e.target.files[0]);e.target.value=''}
  if(e.target.name==='carpeta'){const c=$('#form select[name=cat]');if(c)c.innerHTML=catOpts(e.target.value).map(([a,b])=>`<option value="${esc(a)}">${esc(b)}</option>`).join('')}
  if(e.target.id==='pick'&&e.target.value){sel=e.target.value;e.target.blur();render()}});
