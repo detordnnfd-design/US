@@ -547,7 +547,7 @@ document.addEventListener('click',e=>{
   saltar(){put('hechas',id+'_'+sel,{t:id,saltar:true}).then(close)},
   avisos(){avisos()},
   nuevab(){nuevoTipo=id;form('biblia')},
-  reproducir(){const b=D.biblia[id]&&{id,...D.biblia[id]};if(b?.vchunks)cargarVideo(b).then(ok=>{if(ok){playId=id;render()}});else{playId=id;render()}},
+  reproducir(){const b=D.biblia[id]&&{id,...D.biblia[id]};if(b?.vchunks)cargarVideo(b).then(ok=>{if(ok){playId=id;render();const rid=id+'_'+me;if(b.autor&&b.autor!==me&&!D.lecturas[rid])put('lecturas',rid,{v:id,u:me,f:today})}});else{playId=id;render()}},
   cerrarvid(){playId=null;render()},
   pantalla(){const c=$('#view .vid');if(!c)return;const f=c.requestFullscreen||c.webkitRequestFullscreen;
    if(!f){say('Usa el botón de pantalla completa del reproductor.',true);return}
@@ -600,6 +600,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('focusout',e=>{if(e.target.id==='pick')setTimeout(render,50)});
 let listo=false;
 function limpiar(){if(!listo)return;
+ {const R=all('lecturas');for(const b of all('biblia'))if(b.vchunks&&yaPaso(b,R)){borrarChunks(b.id,b.vchunks);rm('biblia',b.id);R.filter(r=>r.v===b.id).forEach(r=>rm('lecturas',r.id))}}
  for(const l of all('listas')){const it=all('items').filter(i=>i.lista===l.id);
   if(!it.length||!it.every(i=>i.ok))continue;
   const fin=it.map(i=>i.f||l.fecha||today).sort().pop();
