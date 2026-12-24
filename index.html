@@ -29,6 +29,9 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer;bo
 @keyframes spDraw{from{stroke-dashoffset:420}}
 @keyframes spFill{from{fill-opacity:0}}
 @keyframes spOut{to{opacity:0;visibility:hidden}}
+.tipos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:6px}.tipos button{padding:14px 6px;border-radius:14px;box-shadow:var(--sm);font-weight:600;font-size:14px}.tipos button.on{box-shadow:var(--in);color:var(--ac)}
+.bimg{display:block;width:100%;border-radius:14px;margin-top:10px;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+#visor img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 </style></head><body>
 <style>
 main{max-width:560px;margin:auto;padding:calc(18px + env(safe-area-inset-top)) 18px calc(170px + env(safe-area-inset-bottom))}
@@ -293,7 +296,7 @@ const esHex=c=>/^#[0-9a-f]{6}$/i.test(c||'');
 const tinta=h=>{const [r,g,b]=[1,3,5].map(i=>parseInt(h.substr(i,2),16));return r*.299+g*.587+b*.114>150?'#1f2430':'#ffffff'};
 const hora12=h=>{const [H,M]=h.split(':').map(Number);return (H%12||12)+':'+String(M).padStart(2,'0')+(H<12?' a. m.':' p. m.')};
 const sinMonto=c=>c.perm===false&&c.mesMonto!==mes();
-let fotoNueva='',nuevoTipo='',vfile=null,vprom=null;const vurl={};
+let fotoNueva='',nuevoTipo='',imgG=null;const vurl={};
 const hex=(n,l,v)=>`<label class="f">${l}<span class="hex"><input type="color" data-pick="${n}" value="${esc(v)}"><input name="${n}" data-hex="${n}" value="${esc(v)}" maxlength="7" placeholder="#000000" autocapitalize="off"></span></label>`;
 const campoFoto=(l,src,px)=>`<label class="f">${l}<input type="file" accept="image/*" data-foto="${px}"><img class="prev" alt="" ${esImg(src)?`src="${esc(src)}"`:'hidden'}></label>`;
 const esImg=u=>/^data:image\/(jpeg|png|webp);base64,/.test(u||'');
@@ -336,28 +339,6 @@ function avisoIphone(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(
  return `<div class="banner"><div class="grow"><b>Instala la app en tu iPhone</b><br>1. Abre esta página en Safari.<br>2. Toca Compartir (el cuadro con flecha hacia arriba; si no lo ves, está dentro de ⋯).<br>3. Toca “Agregar a inicio” (si no aparece, baja o toca “Ver más”).<br>4. Toca “Agregar”.</div><button class="mini" data-a="sinaviso" aria-label="Cerrar">${I.x}</button></div>`}
 let playId=null,renderPendiente=false,renderForzado=false;
 const VMAX=12*1024*1024,VCH=480000,VSEG=140;
-async function comprimir(f,prog){
- const url=URL.createObjectURL(f),v=document.createElement('video');v.src=url;v.playsInline=true;v.preload='auto';
- try{await new Promise((ok,no)=>{v.onloadedmetadata=ok;v.onerror=()=>no(new Error('leer'))});
-  if(!isFinite(v.duration)||v.duration>VSEG)throw new Error('largo');
-  const mimes=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'];
-  const mime=window.MediaRecorder&&mimes.find(m=>MediaRecorder.isTypeSupported(m));if(!mime)throw new Error('nosoporta');
-  const sc=Math.min(1,720/Math.max(v.videoWidth,v.videoHeight)),W=Math.round(v.videoWidth*sc/2)*2||2,H=Math.round(v.videoHeight*sc/2)*2||2;
-  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const cx=cv.getContext('2d');
-  const stream=cv.captureStream(30);
-  try{const ac=new (window.AudioContext||window.webkitAudioContext)(),src=ac.createMediaElementSource(v),dest=ac.createMediaStreamDestination();src.connect(dest);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t))}catch(e){}
-  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:600000,audioBitsPerSecond:64000}),chunks=[];
-  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-  const fin=new Promise((ok,no)=>{rec.onstop=ok;rec.onerror=no});
-  let vivo=true;const dib=()=>{if(!vivo)return;cx.drawImage(v,0,0,W,H);prog&&prog(Math.min(99,Math.round(v.currentTime/v.duration*100)));requestAnimationFrame(dib)};
-  rec.start(1000);v.onended=()=>{vivo=false;setTimeout(()=>rec.state!=='inactive'&&rec.stop(),300)};
-  await v.play();dib();
-  const to=setTimeout(()=>{vivo=false;rec.state!=='inactive'&&rec.stop()},(v.duration*2+15)*1000);
-  await fin;clearTimeout(to);
-  const t=mime.split(';')[0],blob=new Blob(chunks,{type:t});
-  if(!blob.size)throw new Error('vacio');
-  return new File([blob],'video.'+(t==='video/mp4'?'mp4':'webm'),{type:t})}
- finally{URL.revokeObjectURL(url)}}
 async function subirVideo(id,f,viejos){
  if(!db){say('Subir videos necesita conexión.');return false}
  if(f.size>VMAX){say('Ese video pesa más de 12 MB. Elige uno más corto.');return false}
@@ -455,10 +436,10 @@ perfil(){const campos=p=>FICHA.map(([k,l])=>{let v=p[k]||'';if(k==='nacimiento'&
  `<div class="menu"><button data-a="avisos">${'Notification' in window&&Notification.permission==='granted'?'Notificaciones activadas ✓':'Activar notificaciones'}</button><button class="red" data-a="salir">Cerrar sesión</button></div>`},
 biblia(){const R=all('lecturas'),L=all('biblia').filter(b=>!yaPaso(b,R)).sort((a,b)=>b.ts-a.ts);
  return `<h1 style="margin-bottom:16px">Biblia</h1>`+(L.map(b=>{const rs=R.filter(r=>r.v===b.id),mine=rs.some(r=>r.u===me),tipo=b.tipo||'versiculo',leido=rs.some(r=>r.u!==b.autor);
- const tit=tipo==='reflexion'?`<b style="font-size:17px;color:#0284c7">${esc(b.libro)}</b>`:tipo==='video'?`<b style="font-size:17px;color:#dc2626">${esc(b.libro)}</b>`:`<b style="font-size:17px;color:#4f43b8">${esc(b.libro)}</b> <span style="color:var(--ac);font-weight:600">${esc(b.ref||'')}</span>`;
- const cuerpo=tipo==='video'?videoHtml(b):`<div class="body">${esc(b.texto)}</div>`;
+ const tit=tipo==='reflexion'?`<b style="font-size:17px;color:#0284c7">${esc(b.libro)}</b>`:tipo==='video'?`<b style="font-size:17px;color:#dc2626">${esc(b.libro)}</b>`:tipo==='imagen'?`<b style="font-size:17px;color:#059669">${esc(b.libro)}</b>`:`<b style="font-size:17px;color:#4f43b8">${esc(b.libro)}</b> <span style="color:var(--ac);font-weight:600">${esc(b.ref||'')}</span>`;
+ const cuerpo=tipo==='video'?videoHtml(b):tipo==='imagen'?(esImg(b.img)?`<img class="bimg" data-a="visor" data-bid="${esc(b.id)}" data-n="${esc(b.libro)}" src="${esc(b.img)}" alt="${esc(b.libro)}">`:''):`<div class="body">${esc(b.texto)}</div>`;
  const pie=b.autor===me?(leido?`<div class="gv" aria-label="Ya lo leyó">${I.heart}</div>`:''):`<div class="heart"><button class="${mine?'on':''}" data-a="leer" data-id="${esc(b.id)}" aria-label="Ya lo leí">${I.heart}</button></div>`;
- return `<div class="card"><div ${menuAttr('biblia',b.id)}>${tit}</div>${cuerpo}${pie}</div>`}).join('')||'<div class="empty">Aún no hay nada.<br>Toca + para compartir un versículo, una reflexión o un video.</div>')}
+ return `<div class="card"><div ${menuAttr('biblia',b.id)}>${tit}</div>${cuerpo}${pie}</div>`}).join('')||'<div class="empty">Aún no hay nada.<br>Toca + para compartir un versículo, una reflexión, un video o una imagen.</div>')}
 };
 function render(){
  if(tab==='biblia'&&playId&&document.querySelector('#view .vid iframe,#view .vid video')&&!renderForzado){renderPendiente=true;return}
@@ -510,16 +491,14 @@ function form(k,id,parent){const o=id?(k==='productos'?productos().find(x=>x.id=
   v=>{const perm=v.perm==='si',dif=v.frec==='quin'&&v.dif==='si';
    if(perm&&(v.monto===''||dif&&v.monto2==='')){say(dif?'Escribe los dos montos.':'Escribe el monto.');return false}
    return save({...v,perm,dif,monto:+v.monto||0,monto2:+v.monto2||0,mesMonto:v.monto===''?'':mes(),dia:+v.dia||0,dia2:+v.dia2||0})})}
- if(k==='biblia'){const tipo=o.tipo||nuevoTipo||'versiculo',T={versiculo:'versículo',reflexion:'reflexión',video:'video'}[tipo];
-  const campos=tipo==='versiculo'?inp('libro','Libro',o.libro,'required placeholder="Ej. Salmos"')+inp('ref','Capítulo y versículo',o.ref,'required placeholder="Ej. 23:1"')+txt('texto','Cita bíblica',o.texto)
+ if(k==='biblia'){const tipo=o.tipo||nuevoTipo||'versiculo',T={versiculo:'versículo',reflexion:'reflexión',video:'video',imagen:'imagen'}[tipo];fotoNueva='';
+  const campos=(id?'':selTipo(tipo))+(tipo==='versiculo'?inp('libro','Libro',o.libro,'required placeholder="Ej. Salmos"')+inp('ref','Capítulo y versículo',o.ref,'required placeholder="Ej. 23:1"')+txt('texto','Cita bíblica',o.texto)
    :tipo==='reflexion'?inp('libro','Título',o.libro,'required')+txt('texto','Reflexión',o.texto)
-   :inp('libro','Título',o.libro,'required')+inp('url','Link del video (YouTube, Vimeo o un archivo de video)',o.url,'type="url" inputmode="url" placeholder="https://"')+`<label class="f">O elige un video de tu galería<input type="file" id="vfile" accept="video/*"><span class="mu" id="vinfo" style="font-size:12px">${o.vchunks?'Ya hay un video guardado. Elige otro solo si quieres cambiarlo.':'Se comprime solo. Mejor si dura menos de 2 minutos.'}</span></label>`;vfile=null;vprom=null;
-  sheet(E+' '+T,campos,async v=>{if(tipo==='video'){
-    if(vprom){say('Espera a que termine de comprimirse el video.',true);return false}
-    if(vfile){const r=await subirVideo(nid,vfile,o.vchunks||0);if(!r)return false;v={...v,url:'',vchunks:r.n,vmime:r.mime}}
-    else if(o.vchunks&&!v.url){v={...v}}
-    else{if(!infoVideo(v.url)){say('Pon un link https de YouTube, Vimeo o de un archivo de video, o elige un video de tu galería.');return false}
-     if(o.vchunks)borrarChunks(nid,o.vchunks);v={...v,vchunks:0,vmime:''}}}
+   :tipo==='imagen'?inp('libro','Título',o.libro,'required')+campoFoto('Imagen de tu galería',o.img,1280)
+   :inp('libro','Título',o.libro,'required')+inp('url','Link del video (YouTube, Vimeo o un archivo de video)',o.url,'required type="url" inputmode="url" placeholder="https://"'));
+  sheet(E+' '+T,campos,async v=>{
+   if(tipo==='video'&&!infoVideo(v.url)){say('Ese link no se puede reproducir aquí. Usa un link https de YouTube, Vimeo o de un archivo de video.');return false}
+   if(tipo==='imagen'){const img=fotoNueva||o.img;if(!img){say('Elige una imagen.');return false}v={...v,img}}
    return save({autor:o.autor||me,ts:o.ts||Date.now(),...v,tipo})})}
  if(k==='listas')sheet(id?'Editar lista':'Nueva lista de compra',inp('nombre','Nombre',o.nombre||'Compra '+(all('listas').filter(l=>l.fecha===today).length+1),'required')+inp('fecha','Fecha de compra',o.fecha||today,'type="date" required'),async v=>{if(await save({ts:o.ts||Date.now(),...v})===false)return false;if(!id){pick=nid;open=null;render()}});
  if(k==='moneda')sheet('Moneda',inp('v','Símbolo',D.ajustes.moneda?.v||'L','required maxlength="5"'),v=>put('ajustes','moneda',v));
@@ -550,10 +529,19 @@ function objetivo(){
  return null}
 function editar(k,id){form(k,id);
  $('#form').insertAdjacentHTML('beforeend',`<div class="menu" style="margin-top:12px"><button type="button" class="red" data-a="del" data-k="${k}" data-id="${esc(id)}">Eliminar</button></div>`)}
+const TIPOS=[['versiculo','Agregar versículo'],['reflexion','Agregar reflexión'],['video','Agregar video'],['imagen','Agregar imagen']];
+const selTipo=t=>`<div class="tipos">${TIPOS.map(([k,l])=>`<button type="button" class="${k===t?'on':''}" data-a="nuevab" data-id="${k}" aria-pressed="${k===t}">${l}</button>`).join('')}</div>`;
 function menuBiblia(){nuevoTipo='';
- $('#form').innerHTML=`<h2>¿Qué quieres compartir?</h2><div class="menu"><button type="button" data-a="nuevab" data-id="versiculo">Agregar versículo</button><button type="button" data-a="nuevab" data-id="reflexion">Agregar reflexión</button><button type="button" data-a="nuevab" data-id="video">Agregar video</button><button type="button" id="cancel">Cancelar</button></div>`;
+ $('#form').innerHTML=`<h2>¿Qué quieres compartir?</h2>${selTipo('')}<div class="menu" style="margin-top:12px"><button type="button" id="cancel">Cancelar</button></div>`;
  onSave=null;$('#sheet').classList.add('open')}
 function confirmar(t,fn,ok='Eliminar'){sheet(t,'<p class="mu" style="margin:-6px 0 18px">Esto se aplica para los dos.</p>',fn,ok)}
+{let tm=null,bloq=0;
+ const img=e=>e.target.closest&&e.target.closest('img.bimg,#visor img');
+ const abrir=im=>{imgG={src:im.currentSrc||im.src,n:im.dataset.n};bloq=Date.now();$('#form').innerHTML='<h2>Imagen</h2><div class="menu"><button type="button" data-a="guardarimg">Guardar en mi galería</button><button type="button" id="cancel">Cancelar</button></div>';onSave=null;$('#sheet').classList.add('open')};
+ document.addEventListener('touchstart',e=>{const im=img(e);if(!im)return;clearTimeout(tm);tm=setTimeout(()=>abrir(im),550)},{passive:true});
+ for(const ev of ['touchend','touchmove','touchcancel'])document.addEventListener(ev,()=>clearTimeout(tm),{passive:true});
+ document.addEventListener('contextmenu',e=>{const im=img(e);if(!im)return;e.preventDefault();if(Date.now()-bloq>900)abrir(im)});
+ document.addEventListener('click',e=>{if(Date.now()-bloq<900&&img(e)){e.stopImmediatePropagation();e.preventDefault()}},true)}
 document.addEventListener('click',e=>{
  if(e.target.id==='cancel'||e.target.id==='sheet'){close();return}
  if(e.target.closest('#visor')){$('#visor').style.display='none';return}
@@ -576,7 +564,13 @@ document.addEventListener('click',e=>{
    if(!f){say('Usa el botón de pantalla completa del reproductor.',true);return}
    Promise.resolve(f.call(c)).catch(()=>say('Usa el botón de pantalla completa del reproductor.',true))},
   cerrar(){playId=null;tab='agenda';sel=today;open=null;render();scrollTo(0,0)},
-  visor(){$('#visor img').src=b.src;$('#visor').style.display='flex'},
+  visor(){$('#visor img').src=b.src;$('#visor img').dataset.n=b.dataset.n||'imagen';$('#visor').style.display='flex';
+   const bid=b.dataset.bid,x=bid&&D.biblia[bid],rid=bid+'_'+me;if(x&&x.autor&&x.autor!==me&&!D.lecturas[rid])put('lecturas',rid,{v:bid,u:me,f:today})},
+  guardarimg(){if(!imgG)return;const [h,d]=imgG.src.split(','),bin=atob(d),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+   const nombre=(imgG.n||'imagen').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-')+'.jpg',f=new File([u],nombre,{type:'image/jpeg'});close();
+   const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+   if(ios&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(()=>{})}
+   else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=nombre;document.body.appendChild(a);a.click();a.remove();say('Imagen guardada en tu celular.',true)}},
   prod(){verProducto(id,true)},ver(){verProducto(id,false)},
   sinaviso(){try{localStorage.setItem('sinAvisoIphone','1')}catch(e){}b.closest('.banner').remove()},
   restaurar(){guardarTema(BASE);say('Listo',true)},
@@ -615,18 +609,13 @@ document.addEventListener('change',e=>{
  if(['frec','dif'].includes(e.target.name)&&$('#form [name=frec]')){const q=$('#form [name=frec]').value==='quin',d=q&&$('#form [name=dif]').checked;$('#dia2box').hidden=!q;$('#difrow').hidden=!q;$('#m2box').hidden=!d;$('#lm1').textContent=d?'Monto del primer pago':'Monto de cada pago'}
  if(e.target.name==='conborde')$('#bordebox').hidden=!e.target.checked;
  if(e.target.matches('[data-foto]')){const file=e.target.files[0];if(file)achicar(file,+e.target.dataset.foto).then(u=>{fotoNueva=u;const i=$('#form .prev');i.src=u;i.hidden=false}).catch(()=>say('No se pudo leer esa foto. Prueba con otra.'))}
- if(e.target.id==='vfile'){const f=e.target.files[0];vfile=null;const i=$('#vinfo');
-  if(f){if(!/^video\//.test(f.type)){say('Ese archivo no es un video.');e.target.value=''}
-   else if(f.size<=6*1024*1024){vfile=f;if(i)i.textContent='Listo: '+f.name}
-   else{if(i)i.textContent='Comprimiendo video… no salgas de la app';
-    vprom=comprimir(f,p=>{if(i)i.textContent='Comprimiendo video… '+p+'%'}).then(r=>{if(r.size>VMAX)throw new Error('grande');vfile=r;if(i)i.textContent='Listo, video comprimido ('+(r.size/1048576).toFixed(1)+' MB)'}).catch(er=>{vfile=null;e.target.value='';const m=er.message;if(i)i.textContent='Videos cortos, de hasta 12 MB.';say(m==='largo'||m==='grande'?'Ese video es muy largo. Elige uno de menos de 2 minutos.':'No se pudo preparar ese video. Prueba con otro o usa un link.')}).finally(()=>{vprom=null})}}}
  if(e.target.id==='subirfuente'){subirFuente(e.target.files[0]);e.target.value=''}
  if(e.target.name==='carpeta'){const c=$('#form select[name=cat]');if(c)c.innerHTML=catOpts(e.target.value).map(([a,b])=>`<option value="${esc(a)}">${esc(b)}</option>`).join('')}
  if(e.target.id==='pick'&&e.target.value){sel=e.target.value;e.target.blur();render()}});
 document.addEventListener('focusout',e=>{if(e.target.id==='pick')setTimeout(render,50)});
 let listo=false;
 function limpiar(){if(!listo)return;
- {const R=all('lecturas');for(const b of all('biblia'))if(b.vchunks&&yaPaso(b,R)){borrarChunks(b.id,b.vchunks);rm('biblia',b.id);R.filter(r=>r.v===b.id).forEach(r=>rm('lecturas',r.id))}}
+ {const R=all('lecturas');for(const b of all('biblia'))if((b.vchunks||b.tipo==='imagen')&&yaPaso(b,R)){if(b.vchunks)borrarChunks(b.id,b.vchunks);rm('biblia',b.id);R.filter(r=>r.v===b.id).forEach(r=>rm('lecturas',r.id))}}
  for(const l of all('listas')){const it=all('items').filter(i=>i.lista===l.id);
   if(!it.length||!it.every(i=>i.ok))continue;
   const fin=it.map(i=>i.f||l.fecha||today).sort().pop();
