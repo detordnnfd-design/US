@@ -54,6 +54,7 @@ button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer;bo
 #form.cmp .f{margin-bottom:9px}#form.cmp .f input,#form.cmp .f textarea{padding:9px 12px;margin-top:5px}#form.cmp h2{margin:0 0 10px;font-size:19px}
 .seg{border-left:3px solid #14b8a6;padding-left:12px;margin-top:14px}.segbtn{margin-top:14px;color:#0d9488}
 .vit{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.vit>div{min-width:0}
+.segs{margin-top:14px;border-left:3px solid #14b8a6;padding-left:12px}.segrow{display:flex;gap:8px;align-items:center;padding:11px 12px;border-radius:14px;box-shadow:var(--sm);margin-top:10px;font-weight:600}.segrow.on{box-shadow:var(--in);color:var(--ac)}.segs .seg{border:0;padding:4px 2px 2px;margin:8px 0 0}
 </style></head><body>
 <style>
 main{max-width:560px;margin:auto;padding:calc(18px + env(safe-area-inset-top)) 18px calc(170px + env(safe-area-inset-bottom))}
@@ -318,7 +319,7 @@ const esHex=c=>/^#[0-9a-f]{6}$/i.test(c||'');
 const tinta=h=>{const [r,g,b]=[1,3,5].map(i=>parseInt(h.substr(i,2),16));return r*.299+g*.587+b*.114>150?'#1f2430':'#ffffff'};
 const hora12=h=>{const [H,M]=h.split(':').map(Number);return (H%12||12)+':'+String(M).padStart(2,'0')+(H<12?' a. m.':' p. m.')};
 const sinMonto=c=>c.perm===false&&c.mesMonto!==mes();
-let fotoNueva='',nuevoTipo='',imgG=null,saludU='',saludV='',saludTipo='antecedente',sDia='',sY='',sM='',sT='',sNue=[],sEx=[],sPadre='',csN='';const sCache={},CS={};const vurl={};
+let fotoNueva='',nuevoTipo='',imgG=null,saludU='',saludV='',saludTipo='antecedente',sDia='',sY='',sM='',sT='',sNue=[],sEx=[],sPadre='',csN='',segAb='';const sCache={},CS={};const vurl={};
 const hex=(n,l,v)=>`<label class="f">${l}<span class="hex"><input type="color" data-pick="${n}" value="${esc(v)}"><input name="${n}" data-hex="${n}" value="${esc(v)}" maxlength="7" placeholder="#000000" autocapitalize="off"></span></label>`;
 const campoFoto=(l,src,px)=>`<label class="f">${l}<input type="file" accept="image/*" data-foto="${px}"><img class="prev" alt="" ${esImg(src)?`src="${esc(src)}"`:'hidden'}></label>`;
 const esImg=u=>/^data:image\/(jpeg|png|webp);base64,/.test(u||'');
@@ -332,7 +333,8 @@ function verProducto(id,editable){const p=productos().find(x=>x.id===id),img=D.f
  if(!editable&&!esImg(img)){say('Este producto no tiene foto. Se la puedes poner en Productos.',true);return}
  $('#form').innerHTML=`<h2 style="text-align:center">${esc(p?.nombre||'')}</h2>${esImg(img)?`<img class="fotoprod" data-a="visor" src="${esc(img)}" alt="">`:''}<div class="menu">${editable?`<button type="button" data-a="edit" data-k="productos" data-id="${esc(id)}">Editar${esImg(img)?'':' o ponerle foto'}</button><button type="button" class="red" data-a="del" data-k="productos" data-id="${esc(id)}">Eliminar</button>`:''}<button type="button" id="cancel">Cerrar</button></div>`;
  onSave=null;$('#sheet').classList.add('open')}
-const BASE={tit:'#b8860b',fab:'#7a6ff0',bg:'#ffffff',fuente:'Fraunces'};
+const BASE={tit:'#b8860b',fab:'#7a6ff0',bg:'#ffffff',fuente:'Fraunces',sombra:''};
+const loDef=bg=>{if(bg==='#ffffff')return'#dde1e9';const n=parseInt(bg.slice(1),16),f=tinta(bg)==='#ffffff'?.7:.88,c=x=>Math.round(((n>>x)&255)*f).toString(16).padStart(2,'0');return'#'+c(16)+c(8)+c(0)};
 const tema=()=>({...BASE,...(D.ajustes['tema_'+me]||{})});
 const fuentes=()=>[...new Set(['Fraunces','DM Serif Display','Playfair Display','Mohave','Montserrat','Poppins','Dancing Script',...all('fuentes').map(f=>f.nombre)])];
 const cargadas=new Set();
@@ -344,7 +346,7 @@ function cargarFuente(n){if(cargadas.has(n))return;cargadas.add(n);
 function aplicarTema(){const t=tema(),r=document.documentElement.style,h=(k)=>esHex(t[k])?t[k]:BASE[k];
  r.setProperty('--tit',h('tit'));r.setProperty('--fab',h('fab'));r.setProperty('--fabtx',tinta(h('fab')));
  const bg=h('bg'),osc=tinta(bg)==='#ffffff';r.setProperty('--bg',bg);
- r.setProperty('--lo',bg==='#ffffff'?'#dde1e9':`color-mix(in srgb,${bg} ${osc?70:88}%,#000)`);r.setProperty('--hi',`color-mix(in srgb,${bg} ${osc?90:40}%,#fff)`);
+ r.setProperty('--lo',h('sombra')||loDef(bg));r.setProperty('--hi',`color-mix(in srgb,${bg} ${osc?90:40}%,#fff)`);
  r.setProperty('--tx',osc?'#f1f3f8':'#3d4459');r.setProperty('--mu',osc?'#b9bfce':'#6f778b');
  cargarFuente(t.fuente);r.setProperty('--fuente',"'"+String(t.fuente).replace(/['\\;{}]/g,'')+"'");
  document.querySelector('meta[name=theme-color]').content=bg}
@@ -447,7 +449,7 @@ cxp(){const m=mes(),L=all('cxp').map(c=>{const q=c.frec==='quin',p1=c.pagado===m
  `<div class="chips"><button class="chip" data-a="new" data-k="moneda">Moneda: ${esc(D.ajustes.moneda?.v||'L')} · cambiar</button></div>`},
 ajustes(){const t=tema(),fs=fuentes();
  return `<button class="me" data-a="cerrar" aria-label="Cerrar">${I.x}</button><h1>Ajustes</h1><p class="sub">Se aplican solo a tu cuenta</p>
- <div class="card">${hex('tit','Color de los títulos',t.tit)}${hex('fab','Color del botón +',t.fab)}${hex('bg','Color del fondo',t.bg)}
+ <div class="card">${hex('tit','Color de los títulos',t.tit)}${hex('fab','Color del botón +',t.fab)}${hex('bg','Color del fondo',t.bg)}${hex('sombra','Color de las sombras',esHex(t.sombra)?t.sombra:loDef(t.bg))}
  <label class="f">Tipografía de los títulos<select id="selfuente">${fs.map(x=>`<option ${x===t.fuente?'selected':''}>${esc(x)}</option>`).join('')}</select></label></div>
  <div class="card"><b>Agregar una tipografía</b>
  <label class="f" style="margin-top:10px">De Google Fonts, escribe su nombre<span class="hex"><input id="gfuente" placeholder="Lobster"><button class="chip" data-a="addfuente">Agregar</button></span></label>
@@ -469,15 +471,16 @@ salud(){const u=saludU,back=`<button class="backar" data-a="saludatras" aria-lab
  const R0=all('salud').filter(r=>r.persona===u),R=R0.filter(r=>r.tipo!=='seguimiento').sort((a,b)=>b.ts-a.ts);
  const f12=r=>r.hora?hora12(r.hora):'',larga=f=>{const x=dt(f).toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long',year:'numeric'});return x[0].toUpperCase()+x.slice(1)};
  const val=(l,v)=>v?`<div class="dato"><small>${l}</small>${esc(v).replace(/\n/g,'<br>')}</div>`:'';
- const pru=ids=>ids&&ids.length?`<div class="dato"><small>Pruebas</small><div class="exs">${ids.map(id=>`<img class="bimg" data-a="visor" data-n="Prueba" data-simg="${esc(id)}" alt="Prueba">`).join('')}</div></div>`:'';
- const seg=r=>`<div class="seg"><div class="row" ${menuAttr('salud',r.id)}><b class="grow" style="color:#0d9488">Seguimiento</b><span class="mu">${dt(r.fecha).toLocaleDateString('es',{day:'numeric',month:'short'})} · ${f12(r)}</span></div>${val('Síntomas',r.sintomas)}${val('Proceso',r.proceso)}${val('Medicamentos',r.medicamentos)}${pru(r.imgs)}</div>`;
+ const pru=(ids,lab='Exámenes')=>ids&&ids.length?`<div class="dato"><small>${lab}</small><div class="exs">${ids.map(id=>`<img class="bimg" data-a="visor" data-n="${lab.slice(0,-1)}" data-simg="${esc(id)}" alt="${lab}">`).join('')}</div></div>`:'';
+ const segDet=r=>`<div class="seg">${val('Síntomas',r.sintomas)}${val('Proceso',r.proceso)}${val('Medicamentos',r.medicamentos)}${pru(r.imgs)}<button type="button" class="chip" style="margin-top:10px" ${menuAttr('salud',r.id)}>Editar / Eliminar</button></div>`;
+ const segs=r=>{const L=R0.filter(x=>x.tipo==='seguimiento'&&x.padre===r.id).sort((a,b)=>a.ts-b.ts);return L.length?`<div class="segs"><b style="color:#0d9488">Seguimiento</b>${L.map(x=>`<div class="segrow ${segAb===x.id?'on':''}" data-a="segver" data-id="${esc(x.id)}" role="button"><span class="grow">${dt(x.fecha).toLocaleDateString('es',{day:'numeric',month:'long',year:'numeric'})}</span><span class="mu">${f12(x)}</span><span>${segAb===x.id?'▴':'▾'}</span></div>${segAb===x.id?segDet(x):''}`).join('')}</div>`:''};
  const card=r=>{let h,cuerpo;
   if(r.tipo==='signos'){h=`<b class="grow" style="color:#dc2626">Signos vitales</b>`;
    const col=a=>`<div>${a.map(([l,v])=>val(l,v)).join('')}</div>`;
-   cuerpo=`<div class="vit">${col([['SYS',r.sys&&r.sys+' mmHg'],['DIA',r.dia&&r.dia+' mmHg'],['PUL',r.pul]])}${col([['Temperatura',r.temp&&r.temp+' °C'],['SpO²',r.spo2&&r.spo2+' %'],['PR / BPM',r.pr]])}</div>${pru(r.imgs)}`}
+   cuerpo=`<div class="vit">${col([['SYS',r.sys&&r.sys+' mmHg'],['DIA',r.dia&&r.dia+' mmHg'],['PUL',r.pul]])}${col([['Temperatura',r.temp&&r.temp+' °C'],['SpO²',r.spo2&&r.spo2+' %'],['PR / BPM',r.pr]])}</div>${pru(r.imgs,'Pruebas')}`}
   else{h=`<b class="grow" style="color:#4f43b8;font-size:18px">${esc(r.enfermedad||'Antecedente')}</b>`;
    cuerpo=val('Lugar',r.lugar&&(r.lugar+(r.detalle?' · '+r.detalle:'')))+val('Síntomas',r.sintomas)+val('Proceso',r.proceso)+val('Medicamentos',r.medicamentos)+pru(r.imgs)
-    +R0.filter(x=>x.tipo==='seguimiento'&&x.padre===r.id).sort((a,b)=>a.ts-b.ts).map(seg).join('')
+    +segs(r)
     +`<button type="button" class="chip segbtn" data-a="segui" data-id="${esc(r.id)}">＋ Agregar seguimiento</button>`}
   return `<div class="card sal"><div class="row" ${menuAttr('salud',r.id)}>${h}<span class="mu">${f12(r)}</span></div><div class="mu" style="margin:2px 0 8px">${larga(r.fecha)}</div>${cuerpo}</div>`};
  if(saludV==='dia'&&!R.some(r=>r.fecha===sDia))saludV='hist';
@@ -555,11 +558,11 @@ function form(k,id,parent){const o=id?(k==='productos'?productos().find(x=>x.id=
   const base=`<div class="g2">${inp('fecha','Fecha',o.fecha||iso(ah),'required type="date"')}${inp('hora','Hora',o.hora||hh,'required type="time"')}</div>`;
   const padre=D.salud[o.padre||sPadre];
   sNue=[];sEx=[...(o.imgs||[])];cargarImgs(sEx).then(pintarPrev);
-  const adj=`<label class="f">Pruebas (imágenes)<input type="file" id="simg" accept="image/*" multiple><span class="mu" style="font-size:12px">Hasta ${SMAX} imágenes.</span></label><div class="exp" id="sprev"></div>`;
+  const adj=`<label class="f">${tipo==='signos'?'Pruebas':'Exámenes'} (imágenes)<input type="file" id="simg" accept="image/*" multiple><span class="mu" style="font-size:12px">Hasta ${SMAX} imágenes.</span></label><div class="exp" id="sprev"></div>`;
   const lg=o.lugar||'';
   const campos=(ant?base+csfield('lugar','Lugar',lg,Object.keys(LUGDEF).map(x=>[x,x]))+csfield('detalle','Descripción',o.detalle||'',detOpts(lg,o.detalle))+`<label class="f" id="nlbox" hidden>Nombre nuevo<input name="nuevo" placeholder="Escribe el nombre"></label>`+inp('enfermedad','Enfermedad',o.enfermedad,'required')+ta('sintomas','Síntomas',o.sintomas)+ta('proceso','Proceso',o.proceso)+ta('medicamentos','Medicamentos',o.medicamentos)
    :sg?base+ta('sintomas','Síntomas',o.sintomas)+ta('proceso','Proceso',o.proceso)+ta('medicamentos','Medicamentos',o.medicamentos)
-   :base+`<div class="g2">${num('temp','Temperatura (°C)',o.temp)}${num('sys','SYS (mmHg)',o.sys)}</div><div class="g2">${num('dia','DIA (mmHg)',o.dia)}${num('pul','PUL',o.pul)}</div><div class="g2">${num('spo2','SpO² (%)',o.spo2)}${num('pr','PR / BPM',o.pr)}</div>`)+adj;
+   :base+`<div class="g2">${num('sys','SYS (mmHg)',o.sys)}${num('temp','Temperatura (°C)',o.temp)}</div><div class="g2">${num('dia','DIA (mmHg)',o.dia)}${num('spo2','SpO² (%)',o.spo2)}</div><div class="g2">${num('pul','PUL',o.pul)}${num('pr','PR / BPM',o.pr)}</div>`)+adj;
   sheet(sg?(id?'Editar':'Agregar')+' seguimiento'+(padre?' · '+padre.enfermedad:''):E+' '+(ant?'antecedente de enfermedad':'signos vitales'),campos,async v=>{
    if(!ant&&!sg){for(const x of ['temp','sys','dia','pul','spo2','pr'])v[x]=(v[x]||'').replace(',','.');if(!['temp','sys','dia','pul','spo2','pr'].some(x=>v[x])){say('Escribe al menos un valor.');return false}}
    if(ant&&v.detalle==='__nuevo'){const nn=(v.nuevo||'').trim();if(!nn){say('Escribe el nombre nuevo.');return false}
@@ -641,6 +644,7 @@ document.addEventListener('click',e=>{
   new(){k==='productos'?form(k,null,id):form(k)},edit(){form(k,id)},menu(){menu(k,id)},
   saltar(){put('hechas',id+'_'+sel,{t:id,saltar:true}).then(close)},
   avisos(){avisos()},
+  segver(){segAb=segAb===id?'':id;render()},
   segui(){saludTipo='seguimiento';sPadre=id;form('salud')},
   cs(){const n=b.dataset.n,o=CS[n]||[];if(!o.length){say('Primero elige el lugar.');return}csN=n;
    const cur=n==='f_y'?sY:n==='f_m'?sM:n==='f_t'?sT:($('#form [name='+n+']')||{}).value;
@@ -652,7 +656,7 @@ document.addEventListener('click',e=>{
    if(csN==='detalle'&&$('#nlbox'))$('#nlbox').hidden=v!=='__nuevo'},
   sqex(){sEx.splice(+id,1);pintarPrev()},sqnu(){sNue.splice(+id,1);pintarPrev()},
   salud(){tab='salud';saludU=id;saludV='';sDia='';render();scrollTo(0,0)},
-  saludir(){if(id==='nuevo'||id==='hist')saludV=id;else if(id==='ant'||id==='sig'){saludTipo=id==='ant'?'antecedente':'signos';form('salud');return}else if(id.startsWith('dia:')){sDia=id.slice(4);saludV='dia'}render();scrollTo(0,0)},
+  saludir(){if(id==='nuevo'||id==='hist')saludV=id;else if(id==='ant'||id==='sig'){saludTipo=id==='ant'?'antecedente':'signos';form('salud');return}else if(id.startsWith('dia:')){sDia=id.slice(4);saludV='dia';segAb=''}render();scrollTo(0,0)},
   saludatras(){if(saludV==='dia')saludV='hist';else if(saludV)saludV='';else tab='perfil';render();scrollTo(0,0)},
   atras(){if(id==='f'){fDir=null;fCat=null}else if(id==='c'||fCat!==null)fCat=null;else{fDir=null;fCat=null}open=null;render();scrollTo(0,0)},
   nuevab(){nuevoTipo=id;form('biblia')},
